@@ -1,4 +1,5 @@
 import CertsCore
+import CertsData
 import SwiftUI
 
 struct CourseDetailView: View {
@@ -68,8 +69,7 @@ struct CourseDetailView: View {
     .sheet(isPresented: $editing) { CourseEditorView(existing: course) }
     .sheet(isPresented: $showFile) {
       FileViewerView(title: course.name) {
-        guard let url = try await model.repo?.courseFile(for: course) else { throw CocoaError(.fileNoSuchFile) }
-        return url
+        try await model.fileURL(.course, id: course.id)
       }
     }
     .confirmationDialog(L("deleteCourseTitle"), isPresented: $confirmDelete, titleVisibility: .visible) {

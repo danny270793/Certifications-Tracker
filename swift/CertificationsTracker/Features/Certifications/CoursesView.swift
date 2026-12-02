@@ -14,7 +14,7 @@ struct CoursesView: View {
       .navigationSubtitle(L("sortedBy", courseSortLabel(model.courseSort.field)))
       .navigationDestination(for: CourseRoute.self) { CourseDetailView(id: $0.id) }
       .toolbar { toolbarContent }
-      .safeAreaInset(edge: .top, spacing: 0) { OfflineHeader() }
+      .safeAreaInset(edge: .top, spacing: 0) { SyncBanner() }
       .sheet(isPresented: $adding) { CourseEditorView(existing: nil) }
       .confirmationDialog(
         L("deleteCourseTitle"), isPresented: showingDelete, titleVisibility: .visible, presenting: pendingDelete
@@ -37,8 +37,8 @@ struct CoursesView: View {
 
   private var content: some View {
     Group {
-      if !model.loaded && model.loadError == nil {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      if !model.loaded {
+        FirstSyncView()
       } else if model.courses.isEmpty {
         ContentUnavailableView {
           Label(L("noCoursesTitle"), systemImage: "graduationcap")

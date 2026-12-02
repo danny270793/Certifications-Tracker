@@ -23,6 +23,30 @@
     "en": "Attach PDF",
     "es": "Adjuntar PDF"
   },
+  "badgeProblem": {
+    "en": "Sync problem",
+    "es": "Problema de sincronización"
+  },
+  "badgeWaiting": {
+    "en": "Waiting to sync",
+    "es": "Esperando sincronizar"
+  },
+  "bannerAttention": {
+    "en": "Needs your attention: %@",
+    "es": "Requieren tu atención: %@"
+  },
+  "bannerFiles": {
+    "en": "Downloading files: %@ of %@",
+    "es": "Descargando archivos: %@ de %@"
+  },
+  "bannerOffline": {
+    "en": "Offline. You can keep working; changes are sent when you're back online.",
+    "es": "Sin conexión. Puedes seguir trabajando; los cambios se envían cuando vuelvas a conectarte."
+  },
+  "bannerOfflineWaiting": {
+    "en": "Offline. Waiting to send: %@",
+    "es": "Sin conexión. Pendientes de enviar: %@"
+  },
   "biometricLockBody": {
     "en": "Use Face ID or fingerprint to continue.",
     "es": "Usa Face ID o la huella para continuar."
@@ -147,6 +171,10 @@
     "en": "Done",
     "es": "Listo"
   },
+  "downloadingData": {
+    "en": "Downloading your data…",
+    "es": "Descargando tus datos…"
+  },
   "earnDate": {
     "en": "Earn date",
     "es": "Fecha de obtención"
@@ -174,6 +202,14 @@
   "fileAttached": {
     "en": "File attached",
     "es": "Archivo adjunto"
+  },
+  "fileNotAvailableOffline": {
+    "en": "This file isn't on this device yet. Connect to the internet to download it.",
+    "es": "Este archivo todavía no está en este dispositivo. Conéctate a internet para descargarlo."
+  },
+  "firstSyncOffline": {
+    "en": "Connect to the internet once to download your data. After that, the app works offline.",
+    "es": "Conéctate a internet una vez para descargar tus datos. Después la app funciona sin conexión."
   },
   "hasExpiration": {
     "en": "Expires",
@@ -251,13 +287,21 @@
     "en": "No tags yet",
     "es": "Aún no hay etiquetas"
   },
-  "offlineBanner": {
-    "en": "Offline: showing your last synced data (read-only)",
-    "es": "Sin conexión: mostrando tus últimos datos sincronizados (solo lectura)"
-  },
   "ok": {
     "en": "OK",
     "es": "Aceptar"
+  },
+  "opCreate": {
+    "en": "New",
+    "es": "Nuevo"
+  },
+  "opDelete": {
+    "en": "Deleted",
+    "es": "Eliminado"
+  },
+  "opEdit": {
+    "en": "Edited",
+    "es": "Editado"
   },
   "orderAZ": {
     "en": "A to Z",
@@ -515,6 +559,14 @@
     "en": "Confirm new password",
     "es": "Confirmar contraseña"
   },
+  "settingsDownloadCellularSubtitle": {
+    "en": "Files always download on Wi-Fi. Course files can be large.",
+    "es": "Los archivos siempre se descargan con Wi-Fi. Los de cursos pueden ser grandes."
+  },
+  "settingsDownloadCellularTitle": {
+    "en": "Download files on mobile data",
+    "es": "Descargar archivos con datos móviles"
+  },
   "settingsLanguage": {
     "en": "Language",
     "es": "Idioma"
@@ -594,6 +646,10 @@
   "settingsSecuritySection": {
     "en": "Security",
     "es": "Seguridad"
+  },
+  "settingsSyncSection": {
+    "en": "Sync",
+    "es": "Sincronización"
   },
   "settingsTermsAcceptanceBody": {
     "en": "By accessing or using Certifications Tracker, you agree to these terms. If you do not agree, do not use the app. Sign-in and your data are handled by Supabase.",
@@ -679,6 +735,10 @@
     "en": "Sign out",
     "es": "Cerrar sesión"
   },
+  "signOutUnsentWarning": {
+    "en": "Changes not sent yet: %@. They will be lost if you sign out.",
+    "es": "Cambios sin enviar: %@. Se perderán si cierras sesión."
+  },
   "sortBy": {
     "en": "Sort by",
     "es": "Ordenar por"
@@ -714,6 +774,122 @@
   "suggestions": {
     "en": "Suggestions",
     "es": "Sugerencias"
+  },
+  "syncAttentionSection": {
+    "en": "Needs your attention",
+    "es": "Requieren tu atención"
+  },
+  "syncConflictBody": {
+    "en": "This changed somewhere else after you edited it. Choose which version to keep.",
+    "es": "Esto cambió en otro lugar después de tu edición. Elige qué versión conservar."
+  },
+  "syncDeleteHere": {
+    "en": "Delete it here",
+    "es": "Eliminarlo aquí"
+  },
+  "syncDeletedBody": {
+    "en": "This was deleted somewhere else. You can create it again with your changes, or delete it here too.",
+    "es": "Esto se eliminó en otro lugar. Puedes crearlo de nuevo con tus cambios o eliminarlo aquí también."
+  },
+  "syncDiscard": {
+    "en": "Discard my change",
+    "es": "Descartar mi cambio"
+  },
+  "syncDiscardMessage": {
+    "en": "The record goes back to how it was before you changed it.",
+    "es": "El registro vuelve a como estaba antes de tu cambio."
+  },
+  "syncDiscardTitle": {
+    "en": "Discard this change?",
+    "es": "¿Descartar este cambio?"
+  },
+  "syncFailedBody": {
+    "en": "The server didn't accept this change.",
+    "es": "El servidor no aceptó este cambio."
+  },
+  "syncFilesCellularHint": {
+    "en": "They download on Wi-Fi. You can allow mobile data in Settings.",
+    "es": "Se descargan con Wi-Fi. Puedes permitir datos móviles en Ajustes."
+  },
+  "syncFilesMissing": {
+    "en": "Files not on this device yet: %@",
+    "es": "Archivos que todavía no están en este dispositivo: %@"
+  },
+  "syncFilesSection": {
+    "en": "Files",
+    "es": "Archivos"
+  },
+  "syncKeepMine": {
+    "en": "Keep mine",
+    "es": "Conservar el mío"
+  },
+  "syncKindCertification": {
+    "en": "Certification",
+    "es": "Certificación"
+  },
+  "syncKindCourse": {
+    "en": "Course",
+    "es": "Curso"
+  },
+  "syncLastSync": {
+    "en": "Last synced",
+    "es": "Última sincronización"
+  },
+  "syncNever": {
+    "en": "Not yet",
+    "es": "Todavía no"
+  },
+  "syncNow": {
+    "en": "Sync now",
+    "es": "Sincronizar ahora"
+  },
+  "syncRecreate": {
+    "en": "Create it again",
+    "es": "Crearlo de nuevo"
+  },
+  "syncRetryAll": {
+    "en": "Try all again",
+    "es": "Reintentar todos"
+  },
+  "syncStatusAttention": {
+    "en": "Some changes need your attention",
+    "es": "Algunos cambios requieren tu atención"
+  },
+  "syncStatusFailed": {
+    "en": "Couldn't refresh from the server",
+    "es": "No se pudo actualizar desde el servidor"
+  },
+  "syncStatusOffline": {
+    "en": "Offline. Working from this device.",
+    "es": "Sin conexión. Trabajando desde este dispositivo."
+  },
+  "syncStatusSyncing": {
+    "en": "Syncing…",
+    "es": "Sincronizando…"
+  },
+  "syncStatusUpToDate": {
+    "en": "Everything is synced",
+    "es": "Todo está sincronizado"
+  },
+  "syncStatusWaiting": {
+    "en": "Changes are waiting to be sent",
+    "es": "Hay cambios esperando a enviarse"
+  },
+  "syncTitle": {
+    "en": "Sync",
+    "es": "Sincronización"
+  },
+  "syncUseServer": {
+    "en": "Use the server's",
+    "es": "Usar el del servidor"
+  },
+  "syncWaitingBody": {
+    "en": "Saved on this device. They are sent automatically when there's a connection.",
+    "es": "Guardados en este dispositivo. Se envían automáticamente cuando haya conexión."
+  },
+  "syncWaitingSection": {
+    "en": "Waiting to be sent",
+    "es": "Esperando a enviarse"
   },
   "tags": {
     "en": "Tags",

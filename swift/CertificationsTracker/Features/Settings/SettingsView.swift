@@ -34,6 +34,29 @@ struct SettingsView: View {
         }
         .disabled(!prefs.biometricAvailable && !prefs.biometricUnlock)
       }
+      Section {
+        NavigationLink {
+          SyncStatusView()
+        } label: {
+          HStack {
+            Text(L("syncTitle"))
+            Spacer()
+            if model.attentionCount > 0 {
+              Text("\(model.attentionCount)").foregroundStyle(.orange)
+            } else if model.waitingCount > 0 {
+              Text("\(model.waitingCount)").foregroundStyle(.secondary)
+            }
+          }
+        }
+        Toggle(isOn: Bindable(model).downloadOnCellular) {
+          VStack(alignment: .leading) {
+            Text(L("settingsDownloadCellularTitle"))
+            Text(L("settingsDownloadCellularSubtitle")).font(.caption).foregroundStyle(.secondary)
+          }
+        }
+      } header: {
+        Text(L("settingsSyncSection"))
+      }
       Section(L("settingsAppearance")) {
         Picker(L("settingsLanguage"), selection: languageBinding) {
           ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
@@ -54,8 +77,10 @@ struct SettingsView: View {
       }
     }
     .navigationTitle(L("settings"))
-    .confirmationDialog(L("signOut"), isPresented: $confirmSignOut) {
+    .confirmationDialog(L("signOut"), isPresented: $confirmSignOut, titleVisibility: model.unsentCount > 0 ? .visible : .automatic) {
       Button(L("signOut"), role: .destructive) { Task { await model.signOut() } }
+    } message: {
+      if model.unsentCount > 0 { Text(L("signOutUnsentWarning", model.unsentCount)) }
     }
     .sheet(isPresented: $showEmail) { EmailSheet { message = $0 } }
     .sheet(isPresented: $showPassword) { PasswordSheet { message = $0 } }

@@ -10,6 +10,7 @@ struct FileViewerView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var file: URL?
   @State private var failed = false
+  @State private var offlineMissing = false
 
   var body: some View {
     NavigationStack {
@@ -26,7 +27,7 @@ struct FileViewerView: View {
           }
         } else if failed {
           ContentUnavailableView {
-            Label(L("pdfLoadFailed"), systemImage: "doc.badge.ellipsis")
+            Label(L(offlineMissing ? "fileNotAvailableOffline" : "pdfLoadFailed"), systemImage: offlineMissing ? "icloud.slash" : "doc.badge.ellipsis")
           } actions: {
             Button(L("retry")) { Task { await fetch() } }.buttonStyle(.glassProminent)
           }
@@ -48,10 +49,12 @@ struct FileViewerView: View {
 
   private func fetch() async {
     failed = false
+    offlineMissing = false
     do {
       file = try await load()
     } catch {
       CertsLog.error("open file", error)
+      offlineMissing = (error as? FileAccessError) == .notAvailableOffline
       failed = true
     }
   }

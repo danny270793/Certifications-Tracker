@@ -15,8 +15,8 @@ struct DashboardView: View {
 
   var body: some View {
     Group {
-      if !model.loaded && model.loadError == nil {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      if !model.loaded {
+        FirstSyncView()
       } else {
         List {
           Section {
@@ -37,7 +37,7 @@ struct DashboardView: View {
     }
     .navigationTitle(L("navDashboard"))
     .toolbar { SettingsToolbar() }
-    .safeAreaInset(edge: .top, spacing: 0) { OfflineHeader() }
+    .safeAreaInset(edge: .top, spacing: 0) { SyncBanner() }
   }
 
   private func isExpanded(_ key: String) -> Binding<Bool> {

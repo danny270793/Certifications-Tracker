@@ -10,7 +10,7 @@ The repo holds the native SwiftUI app in `swift/` (iOS 26, Liquid Glass). It fol
 swift/
   Packages/CertsCore/
     Sources/CertsCore/   # Certification and Course entities, sorting, tag helpers, dashboard stats, date coding. No I/O.
-    Sources/CertsData/   # CertsRepository (Supabase tables + file bucket), OfflineCache, CertsConfig
+    Sources/CertsData/   # CertsRepository (Supabase tables + file bucket), LocalStore, SyncEngine, NetworkMonitor, CertsConfig
     Tests/               # Swift Testing suites
   CertificationsTracker/
     App/                 # app entry, RootView (auth + biometric lock), AppModel, Preferences, L10n, tab shell
@@ -22,7 +22,10 @@ swift/
 
 - **Supabase holds auth, data and PDFs.** The tables are `cert_certifications` and `cert_courses`; the bucket is `cert-pdfs` (private, one folder per user: `<userId>/<certificationId>.pdf` and `<userId>/courses/<courseId>.<pdf|jpg|png>`). They live in the sibling `supabase` repo (`supabase/migrations/*_cert_certifications.sql`, docs in `docs/cert/schema.md`). Never add migrations here; change the schema there.
 - Courses never appear in the certifications list; their tags are the dashboard "categories". Tags are a `text[]` column, normalized to lower case (`TagTools.normalize`). There is no tag table: suggestions and the per-tag counts are computed from the loaded certifications.
-- Reads fall back to an on-device JSON cache (`OfflineCache`) when offline; writes need a connection. Sign-out clears the cache.
+- Local-first: the app always reads and writes the on-device copy (`LocalStore`: `state.json`, `pending/`, `files/` under Application Support, per user). Edits are queued in an outbox (one `PendingOp` per record) and `SyncEngine` pushes them: pull → reconcile (conflicts via `baseUpdatedAt`) → push FIFO → background file downloads (Wi-Fi only unless allowed).
+- Problems are never silent: offline stays queued; a refused change becomes `failed`, a server-side change to the same record becomes `conflict`. The sync screen offers Retry / Discard / Keep mine / Use server's.
+- Sign-out warns about unsent changes, then erases the device copy.
+- Put new pure rules in `LocalState` (CertsCore) with tests; keep network code in `CertsRepository` behind `CertsRemote`.
 - Strings: edit `swift/scripts/strings.json` (English and Spanish), then run `python3 swift/scripts/build_xcstrings.py` to regenerate `Localizable.xcstrings`.
 - The project uses a synchronized folder, so new files under `swift/CertificationsTracker/` are picked up by Xcode automatically.
 - Before finishing a change: `cd swift/Packages/CertsCore && swift test`, and build the app (`xcodebuild -project swift/CertificationsTracker.xcodeproj -scheme CertificationsTracker -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build`).

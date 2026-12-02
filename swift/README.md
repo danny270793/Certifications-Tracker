@@ -13,6 +13,15 @@ open swift/CertificationsTracker.xcodeproj
 
 The values are the same `SUPABASE_URL` and `SUPABASE_ANON_KEY` the other apps use. Without the file the app shows a "not configured" screen. The `cert_` migration (supabase repo) has to be applied to that project first.
 
+## Offline and sync
+
+The app works from a copy of your data on the device. When it opens, it downloads everything you can see (certifications, courses and their files, the files on Wi-Fi by default), so reading works without a connection.
+
+- Edits are saved on the device right away and sent to the server when there is a connection. Sync runs on launch, when the app comes back to the foreground, when the network returns, every 5 minutes, and after each edit.
+- The cloud icon next to the settings gear shows the state. Lists show a small marker on records that are waiting to be sent or need attention.
+- If a change can't be sent, it is kept and listed under **Sync**. You can retry it, discard it, or, when the same record changed on another device, keep yours or use the server's version.
+- Settings has a **Download files on mobile data** switch. Signing out warns you about unsent changes, because they are removed from the device with the sign-out.
+
 ## What it does
 
 - **Certifications**: list with name and provider on the left and earn and expiration dates on the right. Sort by name, provider, earn date or expiration date (default: earn date, newest first), search, swipe to delete.
@@ -37,6 +46,8 @@ swift/scripts/trust_dev_proxy_cert.sh path/to/corporate_root_ca.pem
 ```sh
 cd swift/Packages/CertsCore && swift test
 ```
+
+The sync rules (`LocalState`) and the sync engine (`SyncEngine` with a fake server and a temporary store) are covered there.
 
 ## Strings
 

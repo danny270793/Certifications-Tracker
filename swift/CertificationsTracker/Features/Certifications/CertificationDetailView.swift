@@ -1,4 +1,5 @@
 import CertsCore
+import CertsData
 import SwiftUI
 import UIKit
 
@@ -112,8 +113,7 @@ struct CertificationDetailView: View {
     .sheet(isPresented: $editing) { CertificationEditorView(existing: cert) }
     .sheet(isPresented: $showPDF) {
       FileViewerView(title: cert.name) {
-        guard let url = try await model.repo?.pdfFile(for: cert) else { throw CocoaError(.fileNoSuchFile) }
-        return url
+        try await model.fileURL(.certification, id: cert.id)
       }
     }
     .fullScreenCover(item: $browser) { SafariView(url: $0.url).ignoresSafeArea() }

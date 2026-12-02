@@ -1,4 +1,5 @@
 import CertsCore
+import CertsData
 import SwiftUI
 
 /// ```
@@ -36,7 +37,10 @@ struct CourseRow: View {
   }
 
   private var name: some View {
-    Text(course.name).font(.headline).lineLimit(2)
+    HStack(spacing: 6) {
+      Text(course.name).font(.headline).lineLimit(2)
+      SyncMarker(kind: .course, id: course.id)
+    }
   }
 
   private var provider: some View {
