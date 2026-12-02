@@ -16,7 +16,7 @@ struct CertificationsView: View {
       .navigationSubtitle(L("sortedBy", sortLabel(model.sort.field)))
       .navigationDestination(for: String.self) { CertificationDetailView(id: $0) }
       .toolbar { toolbarContent }
-      .safeAreaInset(edge: .top, spacing: 0) { OfflineHeader() }
+      .safeAreaInset(edge: .top, spacing: 0) { SyncBanner() }
       .sheet(isPresented: $adding) { CertificationEditorView(existing: nil) }
       .confirmationDialog(
         L("deleteCertificationTitle"), isPresented: showingDelete,
@@ -40,14 +40,8 @@ struct CertificationsView: View {
 
   private var content: some View {
     Group {
-      if !model.loaded && model.loadError == nil {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else if let error = model.loadError, model.certifications.isEmpty {
-        ContentUnavailableView {
-          Label(error, systemImage: "wifi.exclamationmark")
-        } actions: {
-          Button(L("retry")) { Task { await model.reload() } }.buttonStyle(.glassProminent)
-        }
+      if !model.loaded {
+        FirstSyncView()
       } else if model.certifications.isEmpty {
         ContentUnavailableView {
           Label(L("noCertificationsTitle"), systemImage: "checkmark.seal")

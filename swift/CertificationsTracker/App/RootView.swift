@@ -34,6 +34,7 @@ struct RootView: View {
         wasBackgrounded = true
       } else if phase == .active, wasBackgrounded {
         wasBackgrounded = false
+        model.syncSoon()
         if model.isSignedIn, prefs.biometricUnlock, prefs.biometricAvailable { locked = true }
       }
     }

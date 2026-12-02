@@ -33,14 +33,14 @@ public enum CertsError: LocalizedError {
   }
 }
 
-/// What to do with the certification's PDF when saving.
+/// What the user did to a certification's PDF in the editor.
 public enum PDFChange: Sendable {
   case keep
   case replace(Data)
   case remove
 }
 
-/// What to do with a course's attached file (PDF, JPEG or PNG) when saving.
+/// What the user did to a course's attached file (PDF, JPEG or PNG) in the editor.
 public enum CourseFileChange: Sendable {
   case keep
   /// `fileExtension` is "pdf", "jpg" or "png".
@@ -48,18 +48,18 @@ public enum CourseFileChange: Sendable {
   case remove
 }
 
-/// Reads and writes `cert_certifications` and the private `cert-pdfs` bucket. Reads fall
-/// back to the on-device cache when the network is down. Writes need a connection.
-public final class CertsRepository: Sendable {
+/// The server side: sign-in, the two tables and the private `cert-pdfs` bucket.
+/// It only talks to the network. Remembering data and queuing changes is `LocalStore`
+/// and `SyncEngine`. Every failure is reported as a `RemoteError`.
+public final class CertsRepository: CertsRemote, Sendable {
   public let client: SupabaseClient
-  let cache: OfflineCache
 
   static let table = "cert_certifications"
   static let coursesTable = "cert_courses"
   static let pdfBucket = "cert-pdfs"
+  private static let pageSize = 500
 
-  public init(config: CertsConfig, cache: OfflineCache = .shared) {
-    self.cache = cache
+  public init(config: CertsConfig) {
     client = SupabaseClient(
       supabaseURL: config.url,
       supabaseKey: config.anonKey,
@@ -76,8 +76,8 @@ public final class CertsRepository: Sendable {
   public var email: String? { client.auth.currentUser?.email }
   public var hasSession: Bool { client.auth.currentSession != nil }
 
-  func requireUser() throws -> String {
-    guard let userId else { throw CertsError.notSignedIn }
+  private func requireUser() throws -> String {
+    guard let userId else { throw RemoteError.rejected("You are signed out. Sign in again to sync.") }
     return userId
   }
 
@@ -89,9 +89,7 @@ public final class CertsRepository: Sendable {
   }
 
   public func signOut() async throws {
-    let uid = userId
     try await client.auth.signOut()
-    if let uid { await cache.clearCache(user: uid) }
   }
 
   public func updateEmail(_ email: String) async throws {
@@ -102,197 +100,118 @@ public final class CertsRepository: Sendable {
     try await client.auth.update(user: UserAttributes(password: password))
   }
 
-  // MARK: Certifications
+  // MARK: CertsRemote
 
-  public func certifications() async throws -> Served<[Certification]> {
-    let user = try requireUser()
+  public func fetchCertifications() async throws -> [Certification] {
+    try await fetchAll(Self.table)
+  }
+
+  public func fetchCourses() async throws -> [Course] {
+    try await fetchAll(Self.coursesTable)
+  }
+
+  /// Every live record, in pages so a big table never hits the server's row limit.
+  private func fetchAll<T: Decodable & Sendable>(_ table: String) async throws -> [T] {
     do {
-      let rows: [Certification] = try await client.from(Self.table).select()
-        .is("deletedAt", value: nil).order("earnDate", ascending: false).execute().value
-      await cache.write(rows, user: user, name: OfflineCache.certifications)
-      return Served(value: rows)
-    } catch {
-      if isOfflineError(error), let cached = await cache.read([Certification].self, user: user, name: OfflineCache.certifications) {
-        CertsLog.debug("offline: \(cached.count) cached certifications")
-        return Served(value: cached, fromCache: true)
+      _ = try requireUser()
+      var all: [T] = []
+      var from = 0
+      while true {
+        let page: [T] = try await client.from(table).select()
+          .is("deletedAt", value: nil).order("id")
+          .range(from: from, to: from + Self.pageSize - 1)
+          .execute().value
+        all += page
+        if page.count < Self.pageSize { return all }
+        from += Self.pageSize
       }
-      throw error
-    }
-  }
-
-  /// Inserts or updates a certification and applies the PDF change. Returns the saved row.
-  public func save(_ certification: Certification, pdf: PDFChange = .keep) async throws -> Certification {
-    let user = try requireUser()
-    var cert = certification
-    cert.tags = TagTools.normalized(cert.tags)
-    cert.updatedAt = .now
-    let previousPDF = cert.pdfPath
-
-    switch pdf {
-    case .keep:
-      break
-    case .replace(let data):
-      let path = "\(user)/\(cert.id).pdf"
-      try await client.storage.from(Self.pdfBucket).upload(
-        path, data: data, options: FileOptions(contentType: "application/pdf", upsert: true))
-      cert.pdfPath = path
-      await removeLocalPDF(cert, user: user)
-    case .remove:
-      cert.pdfPath = nil
-    }
-
-    try await client.from(Self.table).upsert(CertificationWrite(cert, userId: user)).execute()
-
-    if case .remove = pdf, let previousPDF {
-      await removePDFs([previousPDF])
-      await removeLocalPDF(cert, user: user)
-    }
-
-    var list = await cache.read([Certification].self, user: user, name: OfflineCache.certifications) ?? []
-    if let index = list.firstIndex(where: { $0.id == cert.id }) { list[index] = cert } else { list.append(cert) }
-    await cache.write(list, user: user, name: OfflineCache.certifications)
-    return cert
-  }
-
-  public func delete(_ certification: Certification) async throws {
-    let user = try requireUser()
-    let now = CertsJSON.formatTimestamp(.now)
-    try await client.from(Self.table).update(SoftDelete(deletedAt: now, updatedAt: now))
-      .eq("id", value: certification.id).execute()
-    var list = await cache.read([Certification].self, user: user, name: OfflineCache.certifications) ?? []
-    list.removeAll { $0.id == certification.id }
-    await cache.write(list, user: user, name: OfflineCache.certifications)
-    if let path = certification.pdfPath {
-      await removePDFs([path])
-      await removeLocalPDF(certification, user: user)
-    }
-  }
-
-  // MARK: Courses
-
-  public func courses() async throws -> Served<[Course]> {
-    let user = try requireUser()
-    do {
-      let rows: [Course] = try await client.from(Self.coursesTable).select()
-        .is("deletedAt", value: nil).order("earnDate", ascending: false).execute().value
-      await cache.write(rows, user: user, name: OfflineCache.courses)
-      return Served(value: rows)
     } catch {
-      if isOfflineError(error), let cached = await cache.read([Course].self, user: user, name: OfflineCache.courses) {
-        CertsLog.debug("offline: \(cached.count) cached courses")
-        return Served(value: cached, fromCache: true)
+      throw Self.map(error)
+    }
+  }
+
+  public func upsert(_ certification: Certification) async throws {
+    do {
+      let user = try requireUser()
+      try await client.from(Self.table).upsert(CertificationWrite(certification, userId: user)).execute()
+    } catch {
+      throw Self.map(error)
+    }
+  }
+
+  public func upsert(_ course: Course) async throws {
+    do {
+      let user = try requireUser()
+      try await client.from(Self.coursesTable).upsert(CourseWrite(course, userId: user)).execute()
+    } catch {
+      throw Self.map(error)
+    }
+  }
+
+  public func softDelete(kind: EntityKind, id: String) async throws {
+    do {
+      _ = try requireUser()
+      let now = CertsJSON.formatTimestamp(.now)
+      try await client.from(kind == .certification ? Self.table : Self.coursesTable)
+        .update(SoftDelete(deletedAt: now, updatedAt: now))
+        .eq("id", value: id).execute()
+    } catch {
+      throw Self.map(error)
+    }
+  }
+
+  public func upload(path: String, data: Data, contentType: String) async throws {
+    do {
+      try await client.storage.from(Self.pdfBucket).upload(
+        path, data: data, options: FileOptions(contentType: contentType, upsert: true))
+    } catch {
+      throw Self.map(error)
+    }
+  }
+
+  public func removeFile(path: String) async throws {
+    do {
+      try await client.storage.from(Self.pdfBucket).remove(paths: [path])
+    } catch {
+      throw Self.map(error)
+    }
+  }
+
+  public func download(path: String) async throws -> Data {
+    do {
+      return try await client.storage.from(Self.pdfBucket).download(path: path)
+    } catch {
+      throw Self.map(error)
+    }
+  }
+
+  // MARK: Errors
+
+  /// Sorts a failure into "can't reach the server", "try again later" or "the server said no".
+  static func map(_ error: Error) -> RemoteError {
+    if let remote = error as? RemoteError { return remote }
+    if isOfflineError(error) { return .offline }
+    func byStatus(_ status: Int?, _ message: String) -> RemoteError {
+      guard let status else { return .rejected(message) }
+      if status >= 500 || status == 429 || status == 408 { return .transient(message) }
+      return .rejected(message)
+    }
+    if let e = error as? PostgrestError {
+      let code = e.code ?? ""
+      if code.hasPrefix("08") || code.hasPrefix("53") || code.hasPrefix("57") || code == "PGRST000"
+        || code == "PGRST001" || code == "PGRST002"
+      {
+        return .transient(e.message)
       }
-      throw error
+      if code == "PGRST301" || code == "PGRST303" {
+        return .rejected("Your session expired. Sign in again to sync.")
+      }
+      return .rejected(e.message)
     }
-  }
-
-  /// Inserts or updates a course and applies the file change. Returns the saved row.
-  public func saveCourse(_ course: Course, file: CourseFileChange = .keep) async throws -> Course {
-    let user = try requireUser()
-    var saved = course
-    saved.tags = TagTools.normalized(saved.tags)
-    saved.updatedAt = .now
-    let previousFile = saved.filePath
-
-    switch file {
-    case .keep:
-      break
-    case .replace(let data, let ext):
-      let clean = ext.lowercased() == "jpeg" ? "jpg" : ext.lowercased()
-      let path = "\(user)/courses/\(saved.id).\(clean)"
-      try await client.storage.from(Self.pdfBucket).upload(
-        path, data: data, options: FileOptions(contentType: Self.contentType(for: clean), upsert: true))
-      if let previousFile, previousFile != path { await removePDFs([previousFile]) }
-      saved.filePath = path
-      await removeLocalCourseFile(saved, user: user)
-    case .remove:
-      saved.filePath = nil
-    }
-
-    try await client.from(Self.coursesTable).upsert(CourseWrite(saved, userId: user)).execute()
-
-    if case .remove = file, let previousFile {
-      await removePDFs([previousFile])
-      await removeLocalCourseFile(course, user: user)
-    }
-
-    var list = await cache.read([Course].self, user: user, name: OfflineCache.courses) ?? []
-    if let index = list.firstIndex(where: { $0.id == saved.id }) { list[index] = saved } else { list.append(saved) }
-    await cache.write(list, user: user, name: OfflineCache.courses)
-    return saved
-  }
-
-  public func deleteCourse(_ course: Course) async throws {
-    let user = try requireUser()
-    let now = CertsJSON.formatTimestamp(.now)
-    try await client.from(Self.coursesTable).update(SoftDelete(deletedAt: now, updatedAt: now))
-      .eq("id", value: course.id).execute()
-    var list = await cache.read([Course].self, user: user, name: OfflineCache.courses) ?? []
-    list.removeAll { $0.id == course.id }
-    await cache.write(list, user: user, name: OfflineCache.courses)
-    if let path = course.filePath {
-      await removePDFs([path])
-      await removeLocalCourseFile(course, user: user)
-    }
-  }
-
-  /// A local copy of the course's file, downloading it the first time.
-  public func courseFile(for course: Course) async throws -> URL {
-    let user = try requireUser()
-    guard let path = course.filePath else { throw CertsError.notConfigured }
-    let local = await localCourseFile(course, user: user)
-    if FileManager.default.fileExists(atPath: local.path) { return local }
-    let data = try await client.storage.from(Self.pdfBucket).download(path: path)
-    try FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try data.write(to: local, options: .atomic)
-    return local
-  }
-
-  private func localCourseFile(_ course: Course, user: String) async -> URL {
-    let ext = course.fileExtension ?? "pdf"
-    return await cache.pdfDirectory(user).appendingPathComponent("course-\(course.id).\(ext)")
-  }
-
-  private func removeLocalCourseFile(_ course: Course, user: String) async {
-    try? FileManager.default.removeItem(at: await localCourseFile(course, user: user))
-  }
-
-  static func contentType(for ext: String) -> String {
-    switch ext {
-    case "jpg", "jpeg": "image/jpeg"
-    case "png": "image/png"
-    default: "application/pdf"
-    }
-  }
-
-  // MARK: PDFs
-
-  /// A local copy of the certification's PDF, downloading it the first time.
-  public func pdfFile(for certification: Certification) async throws -> URL {
-    let user = try requireUser()
-    guard let path = certification.pdfPath else { throw CertsError.notConfigured }
-    let local = await localPDF(certification, user: user)
-    if FileManager.default.fileExists(atPath: local.path) { return local }
-    let data = try await client.storage.from(Self.pdfBucket).download(path: path)
-    try FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try data.write(to: local, options: .atomic)
-    return local
-  }
-
-  private func localPDF(_ certification: Certification, user: String) async -> URL {
-    await cache.pdfDirectory(user).appendingPathComponent("\(certification.id).pdf")
-  }
-
-  private func removeLocalPDF(_ certification: Certification, user: String) async {
-    try? FileManager.default.removeItem(at: await localPDF(certification, user: user))
-  }
-
-  private func removePDFs(_ paths: [String]) async {
-    do {
-      try await client.storage.from(Self.pdfBucket).remove(paths: paths)
-    } catch {
-      CertsLog.error("failed to remove PDFs", error)
-    }
+    if let e = error as? StorageError { return byStatus(e.statusCode.flatMap(Int.init), e.message) }
+    if let e = error as? HTTPError { return byStatus(e.response.statusCode, e.localizedDescription) }
+    if error is URLError { return .transient(error.localizedDescription) }
+    return .rejected(error.localizedDescription)
   }
 }
 
@@ -325,7 +244,7 @@ private struct CertificationWrite: Encodable {
     expirationDate = cert.expirationDate.map(CertsJSON.formatDay)
     let link = cert.verificationLink?.trimmingCharacters(in: .whitespacesAndNewlines)
     verificationUrl = (link?.isEmpty ?? true) ? nil : link
-    tags = cert.tags
+    tags = TagTools.normalized(cert.tags)
     pdfPath = cert.pdfPath
     price = cert.price
     updatedAt = CertsJSON.formatTimestamp(cert.updatedAt)
@@ -336,6 +255,7 @@ private struct CertificationWrite: Encodable {
     case id, userId, name, provider, earnDate, expirationDate, verificationUrl, tags, pdfPath, price, updatedAt, deletedAt
   }
 
+  /// Writes explicit nulls so an upsert can clear a field.
   func encode(to encoder: Encoder) throws {
     var c = encoder.container(keyedBy: CodingKeys.self)
     try c.encode(id, forKey: .id)
@@ -375,7 +295,7 @@ private struct CourseWrite: Encodable {
     price = course.price
     earnDate = CertsJSON.formatDay(course.earnDate)
     hours = course.hours
-    tags = course.tags
+    tags = TagTools.normalized(course.tags)
     filePath = course.filePath
     updatedAt = CertsJSON.formatTimestamp(course.updatedAt)
     deletedAt = nil
