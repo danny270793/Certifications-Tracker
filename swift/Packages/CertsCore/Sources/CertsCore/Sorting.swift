@@ -52,12 +52,12 @@ extension Array where Element == Certification {
     }
   }
 
-  /// Keeps certifications whose name, provider or a tag contains every word of `query`.
+  /// Keeps certifications whose name, provider, code or a tag contains every word of `query`.
   public func matching(_ query: String) -> [Certification] {
     let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
     guard !words.isEmpty else { return self }
     return filter { cert in
-      let haystack = ([cert.name, cert.provider] + cert.tags).joined(separator: " ")
+      let haystack = ([cert.name, cert.provider, cert.code ?? ""] + cert.tags).joined(separator: " ")
       return words.allSatisfy { haystack.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
   }
