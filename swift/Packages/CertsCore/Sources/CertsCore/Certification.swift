@@ -5,6 +5,8 @@ public struct Certification: Identifiable, Hashable, Sendable, Codable {
   public var id: String
   public var name: String
   public var provider: String
+  /// The exam or certification code, such as "DP-100". Nil when there is none.
+  public var code: String?
   public var earnDate: Date
   /// Nil when the certification does not expire.
   public var expirationDate: Date?
@@ -22,6 +24,7 @@ public struct Certification: Identifiable, Hashable, Sendable, Codable {
     id: String = UUID().uuidString.lowercased(),
     name: String,
     provider: String,
+    code: String? = nil,
     earnDate: Date,
     expirationDate: Date? = nil,
     verificationLink: String? = nil,
@@ -34,6 +37,7 @@ public struct Certification: Identifiable, Hashable, Sendable, Codable {
     self.id = id
     self.name = name
     self.provider = provider
+    self.code = Certification.normalizedCode(code)
     self.earnDate = earnDate
     self.expirationDate = expirationDate
     self.verificationLink = verificationLink
@@ -42,6 +46,14 @@ public struct Certification: Identifiable, Hashable, Sendable, Codable {
     self.price = price
     self.createdAt = createdAt
     self.updatedAt = updatedAt
+  }
+
+  /// What the user typed as a code, tidied: trimmed, inner spaces collapsed and upper case.
+  /// Nil when nothing is left, so an empty field clears the code.
+  public static func normalizedCode(_ text: String?) -> String? {
+    guard let text else { return nil }
+    let collapsed = text.split(whereSeparator: \.isWhitespace).joined(separator: " ").uppercased()
+    return collapsed.isEmpty ? nil : collapsed
   }
 
   /// The verification link when it is a usable http(s) URL.
@@ -62,7 +74,7 @@ public struct Certification: Identifiable, Hashable, Sendable, Codable {
   // MARK: Coding (the column names of `cert_certifications`)
 
   enum CodingKeys: String, CodingKey {
-    case id, name, provider, earnDate, expirationDate
+    case id, name, provider, code, earnDate, expirationDate
     case verificationLink = "verificationUrl"
     case tags, pdfPath, price, createdAt, updatedAt
   }
@@ -72,6 +84,8 @@ public struct Certification: Identifiable, Hashable, Sendable, Codable {
     id = try c.decode(String.self, forKey: .id)
     name = try c.decode(String.self, forKey: .name)
     provider = try c.decodeIfPresent(String.self, forKey: .provider) ?? ""
+    // Missing (older saved copies, or a server without the column yet) and null both mean no code.
+    code = Certification.normalizedCode(try c.decodeIfPresent(String.self, forKey: .code))
     let earned = try c.decode(String.self, forKey: .earnDate)
     guard let earnedDay = CertsJSON.parseDay(earned) else {
       throw DecodingError.dataCorruptedError(forKey: .earnDate, in: c, debugDescription: "Bad date: \(earned)")
@@ -92,6 +106,7 @@ public struct Certification: Identifiable, Hashable, Sendable, Codable {
     try c.encode(id, forKey: .id)
     try c.encode(name, forKey: .name)
     try c.encode(provider, forKey: .provider)
+    try c.encode(code, forKey: .code)
     try c.encode(CertsJSON.formatDay(earnDate), forKey: .earnDate)
     try c.encode(expirationDate.map(CertsJSON.formatDay), forKey: .expirationDate)
     try c.encode(verificationLink, forKey: .verificationLink)
