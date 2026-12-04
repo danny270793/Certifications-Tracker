@@ -27,6 +27,9 @@ struct CertificationDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
           Text(cert.name).font(.title2.bold())
           Text(cert.provider).font(.headline).foregroundStyle(.secondary)
+          if let code = cert.code {
+            Text(code).font(.subheadline.monospaced().weight(.medium)).foregroundStyle(.secondary)
+          }
           if let status = statusLabel(cert) {
             Label(status.text, systemImage: status.symbol)
               .font(.subheadline.weight(.medium))
@@ -114,6 +117,8 @@ struct CertificationDetailView: View {
     .sheet(isPresented: $showPDF) {
       FileViewerView(title: cert.name) {
         try await model.fileURL(.certification, id: cert.id)
+      } refresh: {
+        try await model.fileURL(.certification, id: cert.id, refresh: true)
       }
     }
     .fullScreenCover(item: $browser) { SafariView(url: $0.url).ignoresSafeArea() }
