@@ -43,8 +43,10 @@ struct CertificationRow: View {
     }
   }
 
+  /// The provider, followed by the code when there is one: "Microsoft · DP-100".
   private var provider: some View {
-    Text(certification.provider).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+    Text(certification.code.map { "\(certification.provider) · \($0)" } ?? certification.provider)
+      .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
   }
 
   private var earned: some View {
