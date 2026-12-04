@@ -30,13 +30,14 @@ struct CourseEditorView: View {
     _name = State(initialValue: existing?.name ?? "")
     _provider = State(initialValue: existing?.provider ?? "")
     _priceInput = State(initialValue: amountField(existing?.price ?? 0))
-    _hoursInput = State(initialValue: amountField(existing?.hours ?? 0))
+    _hoursInput = State(initialValue: HoursFormat.field(existing?.hours ?? 0))
     _earnDate = State(initialValue: existing?.earnDate ?? Calendar.current.startOfDay(for: .now))
     _tags = State(initialValue: existing?.tags ?? [])
   }
 
   private var price: Double? { parseAmount(priceInput) }
-  private var hours: Double? { parseAmount(hoursInput) }
+  /// Accepts "1h40", "1:40", "40min" or a decimal such as "1.7".
+  private var hours: Double? { HoursFormat.parse(hoursInput) }
   private var canSave: Bool {
     !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       && !provider.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -81,8 +82,10 @@ struct CourseEditorView: View {
         Section {
           DatePicker(L("earnDate"), selection: $earnDate, displayedComponents: .date)
           LabeledContent(L("hours")) {
-            TextField("0", text: $hoursInput)
-              .keyboardType(.decimalPad)
+            TextField("1h40", text: $hoursInput)
+              .keyboardType(.numbersAndPunctuation)
+              .autocorrectionDisabled()
+              .textInputAutocapitalization(.never)
               .multilineTextAlignment(.trailing)
           }
           LabeledContent(L("price")) {
