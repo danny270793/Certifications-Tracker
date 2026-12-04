@@ -16,8 +16,8 @@ func numberText(_ value: Double) -> String {
   value.formatted(.number.precision(.fractionLength(0...1)).locale(L10n.locale))
 }
 
-/// "12.5 h"
-func hoursText(_ hours: Double) -> String { L("hoursShort", numberText(hours)) }
+/// "1h40", "2h" or "40 min": hours the way people say them.
+func hoursText(_ hours: Double) -> String { HoursFormat.text(hours) }
 
 /// Parses what the user typed in a price or hours field. Empty means 0; nil means invalid.
 func parseAmount(_ text: String) -> Double? {
