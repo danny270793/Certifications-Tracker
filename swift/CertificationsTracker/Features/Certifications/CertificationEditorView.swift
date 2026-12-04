@@ -10,6 +10,7 @@ struct CertificationEditorView: View {
 
   @State private var name: String
   @State private var provider: String
+  @State private var code: String
   @State private var earnDate: Date
   @State private var hasExpiration: Bool
   @State private var expirationDate: Date
@@ -30,6 +31,7 @@ struct CertificationEditorView: View {
     self.existing = existing
     _name = State(initialValue: existing?.name ?? "")
     _provider = State(initialValue: existing?.provider ?? "")
+    _code = State(initialValue: existing?.code ?? "")
     _earnDate = State(initialValue: existing?.earnDate ?? Calendar.current.startOfDay(for: .now))
     _hasExpiration = State(initialValue: existing?.expirationDate != nil)
     _expirationDate = State(
@@ -62,6 +64,12 @@ struct CertificationEditorView: View {
             TextField(L("providerPlaceholder"), text: $provider)
               .multilineTextAlignment(.trailing)
               .textInputAutocapitalization(.words)
+          }
+          LabeledContent(L("certificationCode")) {
+            TextField("DP-100", text: $code)
+              .multilineTextAlignment(.trailing)
+              .textInputAutocapitalization(.characters)
+              .autocorrectionDisabled()
           }
         }
 
@@ -175,6 +183,7 @@ struct CertificationEditorView: View {
       ?? Certification(name: "", provider: "", earnDate: earnDate)
     cert.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
     cert.provider = provider.trimmingCharacters(in: .whitespacesAndNewlines)
+    cert.code = Certification.normalizedCode(code)
     cert.earnDate = earnDate
     cert.expirationDate = hasExpiration ? max(expirationDate, earnDate) : nil
     cert.verificationLink = trimmedLink.isEmpty ? nil : trimmedLink

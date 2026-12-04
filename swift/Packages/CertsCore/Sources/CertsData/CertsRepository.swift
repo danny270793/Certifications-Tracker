@@ -226,6 +226,7 @@ private struct CertificationWrite: Encodable {
   var userId: String
   var name: String
   var provider: String
+  var code: String?
   var earnDate: String
   var expirationDate: String?
   var verificationUrl: String?
@@ -240,6 +241,7 @@ private struct CertificationWrite: Encodable {
     self.userId = userId
     name = cert.name.trimmingCharacters(in: .whitespacesAndNewlines)
     provider = cert.provider.trimmingCharacters(in: .whitespacesAndNewlines)
+    code = Certification.normalizedCode(cert.code)
     earnDate = CertsJSON.formatDay(cert.earnDate)
     expirationDate = cert.expirationDate.map(CertsJSON.formatDay)
     let link = cert.verificationLink?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -252,7 +254,7 @@ private struct CertificationWrite: Encodable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case id, userId, name, provider, earnDate, expirationDate, verificationUrl, tags, pdfPath, price, updatedAt, deletedAt
+    case id, userId, name, provider, code, earnDate, expirationDate, verificationUrl, tags, pdfPath, price, updatedAt, deletedAt
   }
 
   /// Writes explicit nulls so an upsert can clear a field.
@@ -262,6 +264,7 @@ private struct CertificationWrite: Encodable {
     try c.encode(userId, forKey: .userId)
     try c.encode(name, forKey: .name)
     try c.encode(provider, forKey: .provider)
+    try c.encode(code, forKey: .code)
     try c.encode(earnDate, forKey: .earnDate)
     try c.encode(expirationDate, forKey: .expirationDate)
     try c.encode(verificationUrl, forKey: .verificationUrl)

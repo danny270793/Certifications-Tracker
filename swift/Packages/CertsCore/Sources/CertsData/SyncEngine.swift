@@ -403,7 +403,10 @@ public actor SyncEngine {
 
   /// A local copy of the record's attached file. Uses what is on the device, and only goes
   /// to the network for a file that hasn't been downloaded yet.
-  public func fileURL(kind: EntityKind, id: String) async throws -> URL {
+  /// With [forceDownload] the saved copy is ignored and the file is downloaded again, replacing it.
+  /// That is how a copy that went stale is refreshed. A file still waiting to be uploaded always wins:
+  /// it is newer than anything on the server.
+  public func fileURL(kind: EntityKind, id: String, forceDownload: Bool = false) async throws -> URL {
     let snap = await store.snapshot()
     let ref = EntityRef(kind: kind, id: id)
     let path: String?
@@ -422,7 +425,7 @@ public actor SyncEngine {
       if let url = await store.pendingURL(name) { return url }
     }
     let ext = (path as NSString).pathExtension
-    if let url = await store.cachedURL(ref, updatedAt: updatedAt, fileExtension: ext) { return url }
+    if !forceDownload, let url = await store.cachedURL(ref, updatedAt: updatedAt, fileExtension: ext) { return url }
     guard online else { throw FileAccessError.notAvailableOffline }
     do {
       let data = try await remote.download(path: path)

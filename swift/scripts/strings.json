@@ -75,6 +75,10 @@
     "en": "Certificate PDF",
     "es": "PDF del certificado"
   },
+  "certificationCode": {
+    "en": "Code",
+    "es": "Código"
+  },
   "certificationNotFound": {
     "en": "Certification not found",
     "es": "Certificación no encontrada"
@@ -374,6 +378,18 @@
   "rateApp": {
     "en": "Rate the app",
     "es": "Calificar la app"
+  },
+  "refreshFile": {
+    "en": "Refresh",
+    "es": "Actualizar"
+  },
+  "refreshFailed": {
+    "en": "Could not refresh",
+    "es": "No se pudo actualizar"
+  },
+  "refreshFailedMessage": {
+    "en": "The saved copy is still shown. Check your connection and try again.",
+    "es": "Se sigue mostrando la copia guardada. Revisa tu conexión e inténtalo de nuevo."
   },
   "removeFile": {
     "en": "Remove file",

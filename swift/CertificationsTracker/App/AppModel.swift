@@ -271,9 +271,10 @@ final class AppModel {
   // MARK: Files
 
   /// The local copy of a record's attached file. Downloads it if needed and possible.
-  func fileURL(_ kind: EntityKind, id: String) async throws -> URL {
+  /// With [refresh] the saved copy is skipped and the file is downloaded again.
+  func fileURL(_ kind: EntityKind, id: String, refresh: Bool = false) async throws -> URL {
     guard let engine else { throw FileAccessError.noFile }
-    return try await engine.fileURL(kind: kind, id: id)
+    return try await engine.fileURL(kind: kind, id: id, forceDownload: refresh)
   }
 
   // MARK: Fixing sync problems
