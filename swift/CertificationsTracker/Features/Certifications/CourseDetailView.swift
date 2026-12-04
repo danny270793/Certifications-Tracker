@@ -70,6 +70,8 @@ struct CourseDetailView: View {
     .sheet(isPresented: $showFile) {
       FileViewerView(title: course.name) {
         try await model.fileURL(.course, id: course.id)
+      } refresh: {
+        try await model.fileURL(.course, id: course.id, refresh: true)
       }
     }
     .confirmationDialog(L("deleteCourseTitle"), isPresented: $confirmDelete, titleVisibility: .visible) {
