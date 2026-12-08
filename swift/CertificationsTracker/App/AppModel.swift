@@ -42,6 +42,10 @@ final class AppModel {
   init() {
     repo = CertsConfig.fromBundle().map { CertsRepository(config: $0) }
     isSignedIn = repo?.hasSession ?? false
+    // Show the saved data in the very first frame: no loader while the device has data.
+    if isSignedIn, let user = repo?.userId, let saved = LocalStore.shared.savedState(user: user) {
+      snapshot = SyncSnapshot(state: saved)
+    }
     if let repo {
       Task { await observeAuth(repo) }
       if isSignedIn { Task { await start() } }
@@ -68,7 +72,7 @@ final class AppModel {
     let opened = await store.open(user: user)
     let engine = SyncEngine(remote: repo, store: store)
     self.engine = engine
-    snapshot = SyncSnapshot(state: opened)
+    if snapshot == nil { snapshot = SyncSnapshot(state: opened) }
     await engine.setDownloadOnCellular(downloadOnCellular)
 
     tasks.append(
