@@ -51,6 +51,7 @@ public actor SyncEngine {
 
   private let remote: CertsRemote
   private let store: LocalStore
+  private let timeouts: SyncTimeouts
 
   private var phase: SyncSnapshot.Phase = .idle
   private var online = true
@@ -67,9 +68,10 @@ public actor SyncEngine {
 
   private static let parallelDownloads = 3
 
-  public init(remote: CertsRemote, store: LocalStore) {
+  public init(remote: CertsRemote, store: LocalStore, timeouts: SyncTimeouts = SyncTimeouts()) {
     self.remote = remote
     self.store = store
+    self.timeouts = timeouts
     (snapshots, continuation) = AsyncStream.makeStream(of: SyncSnapshot.self, bufferingPolicy: .bufferingNewest(1))
   }
 
@@ -119,7 +121,8 @@ public actor SyncEngine {
     repeat {
       rerun = false
       await runOnce()
-    } while rerun
+    } while rerun && phase != .offline  // no point in retrying at once when the server can't be reached
+    rerun = false
     running = false
     let pending = waiters
     waiters = []
@@ -149,8 +152,9 @@ public actor SyncEngine {
 
     // 1. Pull
     do {
-      async let certifications = remote.fetchCertifications()
-      async let courses = remote.fetchCourses()
+      let remote = self.remote
+      async let certifications = withDeadline(timeouts.pull) { try await remote.fetchCertifications() }
+      async let courses = withDeadline(timeouts.pull) { try await remote.fetchCourses() }
       let (c, k) = try await (certifications, courses)
       await store.update { $0.reconcile(certifications: c, courses: k) }
     } catch {
@@ -193,8 +197,8 @@ public actor SyncEngine {
     do {
       switch op.action {
       case .delete:
-        try await remote.softDelete(kind: op.kind, id: op.entityId)
-        if let path = op.serverFilePath { try? await remote.removeFile(path: path) }
+        try await limited(timeouts.write) { try await $0.softDelete(kind: op.kind, id: op.entityId) }
+        if let path = op.serverFilePath { try? await limited(timeouts.write) { try await $0.removeFile(path: path) } }
         await store.update { s in
           s.finishPush(opID, sentStamp: op.updatedAt, sentUpdatedAt: nil, sentFile: .keep, sentPath: nil)
           return StateEffects()
@@ -216,7 +220,9 @@ public actor SyncEngine {
           do { data = try await store.readPending(name) } catch {
             throw RemoteError.rejected("The file saved on this device could not be found.")
           }
-          try await remote.upload(path: path, data: data, contentType: RemotePath.contentType(forExtension: ext))
+          try await limited(timeouts.file) {
+            try await $0.upload(path: path, data: data, contentType: RemotePath.contentType(forExtension: ext))
+          }
           await store.update { s in
             s.recordFileUploaded(opID)
             return StateEffects()
@@ -224,10 +230,12 @@ public actor SyncEngine {
           uploaded = true
         }
         switch sent.value {
-        case .certification(let c): try await remote.upsert(c)
-        case .course(let c): try await remote.upsert(c)
+        case .certification(let c): try await limited(timeouts.write) { try await $0.upsert(c) }
+        case .course(let c): try await limited(timeouts.write) { try await $0.upsert(c) }
         }
-        if let old = op.serverFilePath, old != sent.path { try? await remote.removeFile(path: old) }
+        if let old = op.serverFilePath, old != sent.path {
+          try? await limited(timeouts.write) { try await $0.removeFile(path: old) }
+        }
 
         await store.update { s in
           s.finishPush(
@@ -280,6 +288,14 @@ public actor SyncEngine {
       guard let c = state.courses.first(where: { $0.id == op.entityId }) else { return nil }
       return Sent(value: .course(c), path: c.filePath, updatedAt: c.updatedAt)
     }
+  }
+
+  /// One request to the server, with a time limit (see `SyncTimeouts`).
+  private func limited<T: Sendable>(
+    _ limit: Duration, _ call: @escaping @Sendable (CertsRemote) async throws -> T
+  ) async throws -> T {
+    let remote = self.remote
+    return try await withDeadline(limit) { try await call(remote) }
   }
 
   private func classify(_ error: Error) -> RemoteError {
@@ -388,7 +404,7 @@ public actor SyncEngine {
   /// Returns true when the connection dropped.
   private func download(_ job: FileJob) async -> Bool {
     do {
-      let data = try await remote.download(path: job.path)
+      let data = try await limited(timeouts.file) { try await $0.download(path: job.path) }
       try await store.storeCached(data, job.ref, updatedAt: job.updatedAt, fileExtension: job.fileExtension)
       filesDone += 1
       filesMissing = max(0, filesMissing - 1)
@@ -428,7 +444,7 @@ public actor SyncEngine {
     if !forceDownload, let url = await store.cachedURL(ref, updatedAt: updatedAt, fileExtension: ext) { return url }
     guard online else { throw FileAccessError.notAvailableOffline }
     do {
-      let data = try await remote.download(path: path)
+      let data = try await limited(timeouts.file) { try await $0.download(path: path) }
       return try await store.storeCached(data, ref, updatedAt: updatedAt, fileExtension: ext)
     } catch {
       if case .offline = classify(error) { throw FileAccessError.notAvailableOffline }

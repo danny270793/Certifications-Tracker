@@ -56,6 +56,17 @@ public actor LocalStore {
 
   public func snapshot() -> LocalState { state }
 
+  /// Reads what was saved for the user, at once and without waiting for the actor.
+  /// The app uses it on launch so the first frame already shows the saved data.
+  /// Returns nil when nothing readable is saved (first launch).
+  public nonisolated func savedState(user: String) -> LocalState? {
+    guard let data = try? Data(contentsOf: stateURL(user)),
+      var saved = try? JSONDecoder().decode(LocalState.self, from: data)
+    else { return nil }
+    saved.userId = user
+    return saved
+  }
+
   /// Applies a change to the state, saves it, and cleans up the files it left behind.
   @discardableResult
   public func update(_ change: @Sendable (inout LocalState) -> StateEffects) -> LocalState {
@@ -198,10 +209,10 @@ public actor LocalStore {
     return user
   }
 
-  private func userDirectory(_ user: String) -> URL {
+  private nonisolated func userDirectory(_ user: String) -> URL {
     root.appendingPathComponent("users", isDirectory: true).appendingPathComponent(user, isDirectory: true)
   }
-  private func stateURL(_ user: String) -> URL { userDirectory(user).appendingPathComponent("state.json") }
+  private nonisolated func stateURL(_ user: String) -> URL { userDirectory(user).appendingPathComponent("state.json") }
   private func pendingDirectory(_ user: String) -> URL { userDirectory(user).appendingPathComponent("pending", isDirectory: true) }
   private func filesDirectory(_ user: String) -> URL { userDirectory(user).appendingPathComponent("files", isDirectory: true) }
 }
