@@ -62,21 +62,28 @@ struct SyncStatusView: View {
 
   private var statusSection: some View {
     Section {
-      HStack {
-        Label(statusText, systemImage: statusSymbol)
-          .foregroundStyle(statusColor)
-        Spacer()
-        if model.isSyncing { ProgressView() }
-      }
-      LabeledContent(
-        L("syncLastSync"),
-        value: model.lastSyncAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? L("syncNever"))
       Button {
         Task { await model.reload() }
       } label: {
-        Label(L("syncNow"), systemImage: "arrow.triangle.2.circlepath")
+        HStack {
+          Label {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(model.isSyncing ? statusText : L("syncNow"))
+              if !model.isSyncing {
+                Text(statusText).font(.footnote).foregroundStyle(statusColor)
+              }
+            }
+          } icon: {
+            Image(systemName: "arrow.triangle.2.circlepath")
+          }
+          Spacer()
+          if model.isSyncing { ProgressView() }
+        }
       }
       .disabled(model.isSyncing || !model.isOnline)
+      LabeledContent(
+        L("syncLastSync"),
+        value: model.lastSyncAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? L("syncNever"))
     } footer: {
       if case .failed(let message) = model.phase { Text(message) }
     }
@@ -89,15 +96,6 @@ struct SyncStatusView: View {
     case .failed: L("syncStatusFailed")
     case .idle:
       model.attentionCount > 0 ? L("syncStatusAttention") : model.waitingCount > 0 ? L("syncStatusWaiting") : L("syncStatusUpToDate")
-    }
-  }
-
-  private var statusSymbol: String {
-    switch model.phase {
-    case .syncing: "arrow.triangle.2.circlepath"
-    case .offline: "icloud.slash"
-    case .failed: "exclamationmark.icloud"
-    case .idle: model.attentionCount > 0 ? "exclamationmark.triangle.fill" : model.waitingCount > 0 ? "icloud.and.arrow.up" : "checkmark.icloud"
     }
   }
 
