@@ -14,7 +14,7 @@ struct MainTabView: View {
       Tab(L("navDashboard"), systemImage: "chart.bar.xaxis") {
         NavigationStack { DashboardView() }
       }
-      Tab(L("searchCertifications"), systemImage: "magnifyingglass", role: .search) {
+      Tab(L("search"), systemImage: "magnifyingglass", role: .search) {
         NavigationStack { SearchView() }
       }
     }

@@ -1,5 +1,4 @@
 import CertsCore
-import Charts
 import SwiftUI
 
 private enum DashboardMode: String, CaseIterable, Identifiable {
@@ -166,21 +165,22 @@ private struct BarChart: View {
       if let emptyText { Text(emptyText).foregroundStyle(.secondary) }
     } else {
       let maxValue = items.map(\.value).max() ?? 1
-      Chart(shown) { item in
-        BarMark(x: .value(L("certifications"), item.value), y: .value("", item.label))
-          .foregroundStyle(tint.gradient)
-          .cornerRadius(4)
-          .annotation(position: .trailing, spacing: 4) {
-            Text(valueText(item.value)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 12) {
+        ForEach(shown) { item in
+          VStack(alignment: .leading, spacing: 4) {
+            Text(item.label).font(.footnote).foregroundStyle(.secondary)
+            GeometryReader { geo in
+              let barWidth = max(4, (geo.size.width - 40) * item.value / maxValue)
+              HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 4).fill(tint.gradient).frame(width: barWidth)
+                Text(valueText(item.value)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+              }
+              .frame(maxHeight: .infinity, alignment: .center)
+            }
+            .frame(height: 16)
           }
+        }
       }
-      .chartYScale(domain: shown.map(\.label))
-      .chartXScale(domain: 0...(maxValue * 1.18 + 0.5))
-      .chartXAxis(.hidden)
-      .chartYAxis {
-        AxisMarks { _ in AxisValueLabel().font(.footnote) }
-      }
-      .frame(height: CGFloat(shown.count) * 34 + 8)
       .padding(.vertical, 4)
 
       if items.count > Self.collapsedCount {
