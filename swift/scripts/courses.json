@@ -4244,5 +4244,19 @@
    "kubernetes",
    "devops"
   ]
+ },
+ {
+  "file": "20261228 - Claude Code in Action by Anthropic.pdf",
+  "name": "Claude Code in Action",
+  "provider": "LinkedIn Learning",
+  "earnDate": "2026-12-28",
+  "hours": 1.2,
+  "price": 0,
+  "tags": [
+   "anthropic",
+   "claude",
+   "ai",
+   "software-development"
+  ]
  }
 ]
