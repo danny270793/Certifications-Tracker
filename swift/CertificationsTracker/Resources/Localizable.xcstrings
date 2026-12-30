@@ -558,6 +558,9 @@
         }
       }
     },
+    "Danny Vaca" : {
+
+    },
     "dashboardEmptyBody" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1629,23 +1632,6 @@
         }
       }
     },
-    "refreshFile" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refresh"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar"
-          }
-        }
-      }
-    },
     "refreshFailed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1676,6 +1662,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se sigue mostrando la copia guardada. Revisa tu conexión e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "refreshFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
           }
         }
       }
